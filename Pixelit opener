@@ -1,0 +1,70 @@
+(function() {
+    // --- SETTINGS ---
+    const DELAY_MS = 1000; // Fixed at 1 seconds
+    // ----------------
+
+    const originalOpenPack = window.openPack;
+    let packsOpened = 0;
+    let targetAmount = 0;
+    
+    console.log("%c nincompoop ", "color: #fff; background: #28a745; padding: 5px; font-weight: bold;");
+    console.log("1. Click the pack you want (Space, Halloween, Tech, etc.)\n2. Enter how many you want to open in the popup.");
+
+    window.openPack = async function(pack) {
+        // If the loop is already running, just let the original function do its thing
+        if (window.__autoOpenerRunning) {
+            return await originalOpenPack.apply(this, arguments);
+        }
+
+        // First time clicking a pack? Ask for the amount!
+        const input = prompt(`How many ${pack.name} packs do you want to open?`, "10");
+        targetAmount = parseInt(input);
+
+        if (isNaN(targetAmount) || targetAmount <= 0) {
+            console.log("Cancelled or invalid number.");
+            return;
+        }
+
+        window.__autoOpenerRunning = true;
+        packsOpened = 0;
+        
+        console.log(`%c [Starting] Opening ${targetAmount} ${pack.name} packs... `, "color: #000; background: #55efc4; padding: 5px;");
+        
+        startLoop(pack);
+    };
+
+    async function startLoop(pack) {
+        while (window.__autoOpenerRunning && packsOpened < targetAmount) {
+            const startTime = Date.now();
+
+            try {
+                await originalOpenPack(pack);
+                packsOpened++;
+                console.log(`Progress: ${packsOpened} / ${targetAmount}`);
+            } catch (err) {
+                console.error("Pack error:", err);
+                break; 
+            }
+
+            // Maintain the 1s rhythm
+            const elapsed = Date.now() - startTime;
+            const wait = Math.max(0, DELAY_MS - elapsed);
+            
+            await new Promise(r => setTimeout(r, wait));
+            
+            // Safety: Stop if tokens run out
+            if (window.userTokens < pack.cost) {
+                console.warn("Out of tokens! Stopping.");
+                break;
+            }
+        }
+
+        console.log(`%c Finished opening, Opened ${packsOpened} packs. `, "color: #fff; background: #d63031; padding: 5px;");
+        window.__autoOpenerRunning = false;
+    }
+
+    window.stopPacks = () => { 
+        window.__autoOpenerRunning = false; 
+        console.log("Manual stop triggered.");
+    };
+})();
